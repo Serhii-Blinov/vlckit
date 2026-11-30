@@ -1,0 +1,41 @@
+From c05b23941bf41e7f4b9ea4a0f89fa7b2eb088a8e Mon Sep 17 00:00:00 2001
+From: Sergey Blinov <s.blinov@outlook.com>
+Date: Sun, 29 Nov 2026 01:51:17 +0100
+Subject: [PATCH] input: start-time honours input-fast-seek
+
+The seek to start-time was always precise: the demuxer goes to the key
+frame before it and marks what lies between as preroll. With the stream
+output (transcode with a passed-through picture) that preroll shifted the
+re-encoded sound against the picture by up to the distance to the key
+frame - 0.74 s and 0.78 s early when starting 0.9 s after a key frame,
+60-80 ms when starting on one (H.264 + E-AC-3 in MKV to AAC in TS). With
+input-fast-seek set, start at the key frame instead, as a fast seek does.
+---
+ src/input/input.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/input/input.c b/src/input/input.c
+index 0823892..8b760de 100644
+--- a/src/input/input.c
++++ b/src/input/input.c
+@@ -486,7 +486,7 @@ static void ResetPosition( input_thread_t *p_input )
+ 
+     /* Seek to start position */
+     if( priv->i_start > 0 )
+-        input_SetTime( p_input, 0, false );
++        input_SetTime( p_input, 0, var_GetBool( p_input, "input-fast-seek" ) );
+     else
+         input_SetPosition( p_input, 0.0f, false );
+ }
+@@ -930,7 +930,7 @@ static void SetStopStart( input_thread_t * p_input )
+         msg_Dbg( p_input, "starting at time: %"PRId64"s",
+                  SEC_FROM_VLC_TICK(priv->i_start) );
+ 
+-        input_SetTime( p_input, 0, false );
++        input_SetTime( p_input, 0, var_GetBool( p_input, "input-fast-seek" ) );
+     }
+     if( priv->i_stop > 0 && priv->i_stop <= priv->i_start )
+     {
+-- 
+2.54.0 (Apple Git-157)
+

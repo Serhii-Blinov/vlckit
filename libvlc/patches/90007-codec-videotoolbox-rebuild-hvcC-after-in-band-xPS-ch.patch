@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20Paul=20K=C3=BChne?= <fkuehne@videolan.org>
+Date: Wed, 25 Nov 2026 13:34:17 +0100
+Subject: [PATCH 07/11] codec/videotoolbox: rebuild hvcC after in-band xPS
+ changes
+
+A restart after an in-band VPS/SPS/PPS change still used the demuxer's
+hvcC with the old parameter sets, which VideoToolbox rejects as bad
+data.
+
+(cherry picked from commit 6a5a7df66b6667b4a80f85b1c829c5a90c12c59e)
+---
+ modules/codec/videotoolbox/decoder.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/modules/codec/videotoolbox/decoder.c b/modules/codec/videotoolbox/decoder.c
+index 3d90a37..4826ef1 100644
+--- a/modules/codec/videotoolbox/decoder.c
++++ b/modules/codec/videotoolbox/decoder.c
+@@ -878,6 +878,8 @@ static block_t *ProcessBlockHEVC(decoder_t *p_dec, block_t *p_block, bool *pb_co
+     struct vt_hevc_context *hevcctx = p_sys->p_codec_context;
+     p_block = hxxx_helper_process_block(&hevcctx->hh, p_block);
+     *pb_config_changed = hxxx_helper_has_new_config(&hevcctx->hh);
++    if (*pb_config_changed)
++        hevcctx->b_extra_has_config = false;
+     return p_block;
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

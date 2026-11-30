@@ -115,7 +115,7 @@ buildxcodeproj()
         fi
         if [ "$IOS" = "yes" ]; then
             if [ "$PLATFORM" = "iphonesimulator" ]; then
-                architectures="x86_64 arm64"
+                architectures="arm64"
             else
                 if [ "$INCLUDE_ARMV7" = "yes" ]; then
                     architectures="armv7 arm64"
@@ -277,7 +277,6 @@ buildMobileKit() {
             fi
             if [ "$IOS" = "yes" ]; then
                 if [ "$PLATFORM" = "iphonesimulator" ]; then
-                    buildLibVLC "x86_64" $PLATFORM
                     buildLibVLC "aarch64" $PLATFORM
                 else
                     if [ "$INCLUDE_ARMV7" = "yes" ]; then
@@ -568,7 +567,7 @@ if [ "$VLCROOT" = "" ]; then
 fi
 
 fetch_python3_path() {
-    PYTHON3_PATH=$(echo /Library/Frameworks/Python.framework/Versions/3.*/bin | awk '{print $1;}')
+    PYTHON3_PATH=${VLCKIT_PYTHON3_DIR:-$(echo /Library/Frameworks/Python.framework/Versions/3.*/bin | awk '{print $1;}')}
     if [ ! -d "${PYTHON3_PATH}" ]; then
         PYTHON3_PATH=""
     fi

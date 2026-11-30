@@ -1,0 +1,57 @@
+From a52fb1c21aa8dc93cdb872e63516078c67129253 Mon Sep 17 00:00:00 2001
+From: Sergey Blinov <s.blinov@outlook.com>
+Date: Sat, 28 Nov 2026 22:24:26 +0100
+Subject: [PATCH] apple: build.sh: compile with NDEBUG for a release build, the
+ contribs too
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+--disable-debug drops libvlc's asserts through config.h, but the contribs
+kept theirs — libdvbpsi (every transport stream's tables), libzvbi
+(teletext), libvpx — and so did a module that includes <assert.h> before
+config.h (videotoolbox's pacer.c): a release VLCKit still called
+__assert_rtn from 162 objects, and a failed one aborts the host
+application. Add -DNDEBUG to the contribs' and libvlc's flags when debug
+is disabled.
+---
+ extras/package/apple/build.sh | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/extras/package/apple/build.sh b/extras/package/apple/build.sh
+index 69b6e8d..9634f46 100755
+--- a/extras/package/apple/build.sh
++++ b/extras/package/apple/build.sh
+@@ -718,7 +718,13 @@ mkdir -p "$VLC_CONTRIB_INSTALL_DIR"
+ 
+ # Write config.mak with flags for the build and compiler overrides
+ # Set flag to error on partial availability
+-write_config_mak "-Werror=partial-availability"
++# A release build: the contribs' own asserts compiled out too (libdvbpsi, libzvbi, libvpx...), as
++# libvlc's are with --disable-debug; a failed one aborts the whole app.
++if [ "$VLC_DISABLE_DEBUG" -gt "0" ]; then
++    write_config_mak "-Werror=partial-availability -DNDEBUG"
++else
++    write_config_mak "-Werror=partial-availability"
++fi
+ 
+ if [ "$VLC_USE_BITCODE" -gt "0" ]; then
+     VLC_CONTRIB_OPTIONS+=( "--enable-bitcode" )
+@@ -773,7 +779,13 @@ echo ""
+ echo "Building VLC for $VLC_HOST_ARCH"
+ 
+ # Set flags for VLC build
+-set_host_envvars "-g"
++# NDEBUG for libvlc itself too in a release build: --disable-debug defines it in config.h, and a
++# module that includes <assert.h> before it (videotoolbox's pacer.c) kept its asserts.
++if [ "$VLC_DISABLE_DEBUG" -gt "0" ]; then
++    set_host_envvars "-g -DNDEBUG"
++else
++    set_host_envvars "-g"
++fi
+ 
+ # Combine settings from config file
+ VLC_CONFIG_OPTIONS=( "${VLC_CONFIG_OPTIONS_BASE[@]}" )
+-- 
+2.54.0 (Apple Git-157)
+

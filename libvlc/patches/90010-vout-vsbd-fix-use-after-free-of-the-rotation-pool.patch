@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20Paul=20K=C3=BChne?= <fkuehne@videolan.org>
+Date: Sat, 21 Nov 2026 19:26:51 +0100
+Subject: [PATCH 10/11] vout/vsbd: fix use-after-free of the rotation pool
+
+(cherry picked from commit 23db1f2c85c839c6447028013ce15dd435dc4d2b)
+---
+ modules/video_output/apple/VLCSampleBufferDisplay.m | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/modules/video_output/apple/VLCSampleBufferDisplay.m b/modules/video_output/apple/VLCSampleBufferDisplay.m
+index 40001c6..3fb034f 100644
+--- a/modules/video_output/apple/VLCSampleBufferDisplay.m
++++ b/modules/video_output/apple/VLCSampleBufferDisplay.m
+@@ -121,8 +121,10 @@ - (BOOL)_validateRotationPoolWithBuffer:(CVPixelBufferRef)pixelBuffer
+ - (CVPixelBufferRef)provideFromBuffer:(CVPixelBufferRef)pixelBuffer
+                              rotation:(VLCSampleBufferPixelRotation)rotation
+ {
+-    if (![self _validateRotationPoolWithBuffer:pixelBuffer rotation:rotation])
++    if (![self _validateRotationPoolWithBuffer:pixelBuffer rotation:rotation]) {
+         CVPixelBufferPoolRelease(_rotationPool);
++        _rotationPool = NULL;
++    }
+ 
+     if (!_rotationPool) {
+         bool rotated = rotation == kVLCSampleBufferPixelRotation_90CW || rotation == kVLCSampleBufferPixelRotation_90CCW;
+-- 
+2.54.0 (Apple Git-157)
+

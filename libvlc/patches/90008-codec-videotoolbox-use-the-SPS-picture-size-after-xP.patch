@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20Paul=20K=C3=BChne?= <fkuehne@videolan.org>
+Date: Wed, 25 Nov 2026 13:19:16 +0100
+Subject: [PATCH 08/11] codec/videotoolbox: use the SPS picture size after xPS
+ changes
+
+After a restart for new parameter sets, the size still came from the
+demuxer, so VideoToolbox scaled the new resolution down to the old
+buffer size.
+
+(cherry picked from commit 5c4a182e04ffbaa492140789b40587e57c9cb121)
+---
+ modules/codec/hxxx_helper.c          |  1 +
+ modules/codec/videotoolbox/decoder.c | 24 +++++++++++++++---------
+ 2 files changed, 16 insertions(+), 9 deletions(-)
+
+diff --git a/modules/codec/hxxx_helper.c b/modules/codec/hxxx_helper.c
+index 56338f5..916b3f8 100644
+--- a/modules/codec/hxxx_helper.c
++++ b/modules/codec/hxxx_helper.c
+@@ -324,6 +324,7 @@ hevc_helper_parse_nal(struct hxxx_helper *hh, const uint8_t *p_nal, size_t i_nal
+                  hevc_sequence_parameter_set_t,
+                  hevc_decode_sps,
+                  hevc_rbsp_release_sps);
++        hh->hevc.i_current_sps = i_id;
+         msg_Dbg(hh->p_obj, "new SPS parsed: %u", i_id);
+     }
+     else if (i_nal_type == HEVC_NAL_PPS)
+diff --git a/modules/codec/videotoolbox/decoder.c b/modules/codec/videotoolbox/decoder.c
+index 4826ef1..eaa3616 100644
+--- a/modules/codec/videotoolbox/decoder.c
++++ b/modules/codec/videotoolbox/decoder.c
+@@ -480,18 +480,16 @@ static bool LateStartH264(decoder_t *p_dec)
+     return !hxxx_helper_has_config(&h264ctx->hh);
+ }
+ 
+-static bool ConfigureVoutH264(decoder_t *p_dec)
++static bool ConfigureVoutHxxx(decoder_t *p_dec, const struct hxxx_helper *hh,
++                              bool b_extra_has_config)
+ {
+-    decoder_sys_t *p_sys = p_dec->p_sys;
+-    struct vt_h264_context *h264ctx = p_sys->p_codec_context;
+-
+     if (p_dec->fmt_in->video.primaries == COLOR_PRIMARIES_UNDEF)
+     {
+         video_color_primaries_t primaries;
+         video_transfer_func_t transfer;
+         video_color_space_t colorspace;
+         video_color_range_t full_range;
+-        if (hxxx_helper_get_colorimetry(&h264ctx->hh,
++        if (hxxx_helper_get_colorimetry(hh,
+                                         &primaries,
+                                         &transfer,
+                                         &colorspace,
+@@ -504,11 +502,12 @@ static bool ConfigureVoutH264(decoder_t *p_dec)
+         }
+     }
+ 
+-    if (!p_dec->fmt_in->video.i_visible_width || !p_dec->fmt_in->video.i_visible_height)
++    if (!b_extra_has_config ||
++        !p_dec->fmt_in->video.i_visible_width || !p_dec->fmt_in->video.i_visible_height)
+     {
+         unsigned i_offset_x, i_offset_y, i_width, i_height, i_vis_width, i_vis_height;
+         if (VLC_SUCCESS ==
+-           hxxx_helper_get_current_picture_size(&h264ctx->hh,
++           hxxx_helper_get_current_picture_size(hh,
+                                                 &i_offset_x, &i_offset_y,
+                                                 &i_width, &i_height,
+                                                 &i_vis_width, &i_vis_height))
+@@ -527,7 +526,7 @@ static bool ConfigureVoutH264(decoder_t *p_dec)
+     {
+         int i_sar_num, i_sar_den;
+         if (VLC_SUCCESS ==
+-            hxxx_helper_get_current_sar(&h264ctx->hh, &i_sar_num, &i_sar_den))
++            hxxx_helper_get_current_sar(hh, &i_sar_num, &i_sar_den))
+         {
+             p_dec->fmt_out.video.i_sar_num = i_sar_num;
+             p_dec->fmt_out.video.i_sar_den = i_sar_den;
+@@ -537,6 +536,13 @@ static bool ConfigureVoutH264(decoder_t *p_dec)
+     return true;
+ }
+ 
++static bool ConfigureVoutH264(decoder_t *p_dec)
++{
++    decoder_sys_t *p_sys = p_dec->p_sys;
++    struct vt_h264_context *h264ctx = p_sys->p_codec_context;
++    return ConfigureVoutHxxx(p_dec, &h264ctx->hh, h264ctx->b_extra_has_config);
++}
++
+ static bool VideoToolboxNeedsToRestartH264(decoder_t *p_dec,
+                                            VTDecompressionSessionRef session)
+ {
+@@ -858,7 +864,7 @@ static bool ConfigureVoutHEVC(decoder_t *p_dec)
+ {
+     decoder_sys_t *p_sys = p_dec->p_sys;
+     struct vt_hevc_context *hevcctx = p_sys->p_codec_context;
+-    if (!ConfigureVoutH264(p_dec))
++    if (!ConfigureVoutHxxx(p_dec, &hevcctx->hh, hevcctx->b_extra_has_config))
+         return false;
+ 
+     if (hevcctx->b_dovi)
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20Paul=20K=C3=BChne?= <fkuehne@videolan.org>
+Date: Wed, 25 Nov 2026 13:20:50 +0100
+Subject: [PATCH 09/11] codec/videotoolbox: use the new format description when
+ VT accepts it
+
+When the session could accept the new format description, it was
+released and sample buffers kept using the stale one.
+
+(cherry picked from commit 02d3a0a1cf60ccd429fb9db5f9e05fef004bb2a8)
+---
+ modules/codec/videotoolbox/decoder.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/modules/codec/videotoolbox/decoder.c b/modules/codec/videotoolbox/decoder.c
+index eaa3616..543cb80 100644
+--- a/modules/codec/videotoolbox/decoder.c
++++ b/modules/codec/videotoolbox/decoder.c
+@@ -556,6 +556,10 @@ static bool VideoToolboxNeedsToRestartH264(decoder_t *p_dec,
+     if (hxxx_helper_get_current_picture_size(hh, &ox, &oy, &w, &h, &vw, &vh) != VLC_SUCCESS)
+         return true;
+ 
++    if (vw != p_dec->fmt_out.video.i_visible_width ||
++        vh != p_dec->fmt_out.video.i_visible_height)
++        return true;
++
+     if (hxxx_helper_get_current_sar(hh, &sarn, &sard) != VLC_SUCCESS)
+         return true;
+ 
+@@ -576,7 +580,13 @@ static bool VideoToolboxNeedsToRestartH264(decoder_t *p_dec,
+         {
+             b_ret = !VTDecompressionSessionCanAcceptFormatDescription(session,
+                                                                       newvideoFormatDesc);
+-            CFRelease(newvideoFormatDesc);
++            if (b_ret)
++                CFRelease(newvideoFormatDesc);
++            else
++            {
++                CFRelease(p_sys->videoFormatDescription);
++                p_sys->videoFormatDescription = newvideoFormatDesc;
++            }
+         }
+         CFRelease(decoderConfiguration);
+     }
+-- 
+2.54.0 (Apple Git-157)
+

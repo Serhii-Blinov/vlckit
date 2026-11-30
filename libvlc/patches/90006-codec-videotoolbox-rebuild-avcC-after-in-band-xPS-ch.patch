@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20Paul=20K=C3=BChne?= <fkuehne@videolan.org>
+Date: Wed, 25 Nov 2026 13:34:04 +0100
+Subject: [PATCH 06/11] codec/videotoolbox: rebuild avcC after in-band xPS
+ changes
+
+A restart after an in-band SPS change still used the demuxer's avcC
+with the old parameter sets, so VideoToolbox rejected the new IDR as
+bad data and every frame after it was dropped.
+
+(cherry picked from commit d6a9b7f328f3ed7f2f4a852082aa45833482b7a2)
+---
+ modules/codec/videotoolbox/decoder.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/modules/codec/videotoolbox/decoder.c b/modules/codec/videotoolbox/decoder.c
+index 8292a62..3d90a37 100644
+--- a/modules/codec/videotoolbox/decoder.c
++++ b/modules/codec/videotoolbox/decoder.c
+@@ -356,6 +356,8 @@ static block_t *ProcessBlockH264(decoder_t *p_dec, block_t *p_block, bool *pb_co
+     struct vt_h264_context *h264ctx = p_sys->p_codec_context;
+     p_block = hxxx_helper_process_block(&h264ctx->hh, p_block);
+     *pb_config_changed = hxxx_helper_has_new_config(&h264ctx->hh);
++    if (*pb_config_changed)
++        h264ctx->b_extra_has_config = false;
+     return p_block;
+ }
+ 
+@@ -870,7 +872,15 @@ static bool ConfigureVoutHEVC(decoder_t *p_dec)
+     return true;
+ }
+ 
+-#define ProcessBlockHEVC ProcessBlockH264
++static block_t *ProcessBlockHEVC(decoder_t *p_dec, block_t *p_block, bool *pb_config_changed)
++{
++    decoder_sys_t *p_sys = p_dec->p_sys;
++    struct vt_hevc_context *hevcctx = p_sys->p_codec_context;
++    p_block = hxxx_helper_process_block(&hevcctx->hh, p_block);
++    *pb_config_changed = hxxx_helper_has_new_config(&hevcctx->hh);
++    return p_block;
++}
++
+ #define VideoToolboxNeedsToRestartHEVC VideoToolboxNeedsToRestartH264
+ 
+ static CFDictionaryRef CopyDecoderExtradataMPEG4(decoder_t *p_dec)
+-- 
+2.54.0 (Apple Git-157)
+

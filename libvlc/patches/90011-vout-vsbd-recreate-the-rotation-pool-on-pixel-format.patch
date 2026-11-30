@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20Paul=20K=C3=BChne?= <fkuehne@videolan.org>
+Date: Sat, 21 Nov 2026 19:26:51 +0100
+Subject: [PATCH 11/11] vout/vsbd: recreate the rotation pool on pixel format
+ change
+
+(cherry picked from commit 832fb8388a952b8b9f88efc992788c29a6f33b6a)
+---
+ modules/video_output/apple/VLCSampleBufferDisplay.m | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/modules/video_output/apple/VLCSampleBufferDisplay.m b/modules/video_output/apple/VLCSampleBufferDisplay.m
+index 3fb034f..751f23b 100644
+--- a/modules/video_output/apple/VLCSampleBufferDisplay.m
++++ b/modules/video_output/apple/VLCSampleBufferDisplay.m
+@@ -115,6 +115,15 @@ - (BOOL)_validateRotationPoolWithBuffer:(CVPixelBufferRef)pixelBuffer
+         return NO;
+     }
+ 
++    OSType poolFormat;
++    value = CFDictionaryGetValue(poolAttr, kCVPixelBufferPixelFormatTypeKey);
++    if (!value || CFGetTypeID(value) != CFNumberGetTypeID()
++        || !CFNumberGetValue(value, kCFNumberIntType, &poolFormat)
++        || poolFormat != CVPixelBufferGetPixelFormatType(pixelBuffer))
++    {
++        return NO;
++    }
++
+     return YES;
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+
