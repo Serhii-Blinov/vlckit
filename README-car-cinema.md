@@ -1,0 +1,23 @@
+# VLCKit as built into Car Cinema
+
+This fork holds the exact VLCKit source inside the iOS app **Car Cinema** (BlinovLab), as the
+GNU Lesser General Public License 2.1 asks of a modified library.
+
+**Tag `car-cinema-1.0.9`** is what was built into Car Cinema 1.0.9: VideoLAN's VLCKit
+`e596c1935260207d8e5d5c5ff91989576d2381dc` (master, 2026-11-26) with
+
+- Car Cinema's twelve libVLC patches in `libvlc/patches/90001`–`90012` — applied after VideoLAN's own
+  (`0001`–`0012`) on top of libVLC `f7caf7922`, the commit `compileAndBuildVLCKit.sh` names in `TESTEDHASH`.
+  The patched libVLC itself, as commits: <https://github.com/Serhii-Blinov/vlc>, tag `car-cinema-1.0.9`;
+- `compileAndBuildVLCKit.sh`: the iOS simulator part built for arm64 only (no Intel simulator), and the
+  Python 3 used for the build taken from `VLCKIT_PYTHON3_DIR` when set.
+
+Build (Release, arm64 device + arm64 simulator), with Xcode, a Python 3.10 or newer for meson and GNU make
+4.4 or newer on `PATH`:
+
+    ./compileAndBuildVLCKit.sh -f -r
+
+The result, `VLCKit.xcframework`, is the dynamic framework Car Cinema carries (`VLCKit.framework` inside
+the app), so it can be replaced by one built from this source.
+
+Contact: s.blinov@outlook.com
