@@ -18,6 +18,9 @@ has no DefaultDuration) and `90014` (input clock: a paced input running ahead is
 minute) — an MKV without DefaultDuration no longer runs ahead by minutes.
 Then `90015` and `90016`: FFmpeg 9.0.3 and libxml2 2.15.4 in place of 9.0 and 2.15.3, for their security fixes.
 `90017`: FreeType 2.15.0 (HVF driver off); `90018`: the MKV demuxer says once when it guesses a video track's frame duration.
+`90019`: the minute of `90014` becomes an input option, `clock-paced-gap` (300 ms by default) — libVLC takes every
+HTTP source for a paced input, and a live channel whose clock leapt ahead stood for the leap; Car Cinema asks
+for the minute for a film's file only.
 
 Build (Release, arm64 device + arm64 simulator), with Xcode, a Python 3.10 or newer for meson and GNU make
 4.4 or newer on `PATH`:
