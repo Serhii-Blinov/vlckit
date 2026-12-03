@@ -1,0 +1,103 @@
+From def0189fd2420d896bd85e97630c5fec7c0e4487 Mon Sep 17 00:00:00 2001
+From: Sergey Blinov <s.blinov@outlook.com>
+Date: Thu, 3 Dec 2026 10:05:58 +0100
+Subject: [PATCH 1/2] demux: mkv: guess a video track's frame duration when it
+ has no DefaultDuration
+
+Without a DefaultDuration, every P frame got the DTS of its GOP's first frame
+(last_dts + 0): the track's DTS, and the PCR with it, stood still for a GOP
+and then leapt by its length. The input clock took each leap for a clock gap
+(the demuxer reads ahead of the system clock, CR_MAX_GAP is 300 ms), started
+a new clock context, and the pictures and sound already decoded came late and
+were dropped: the film ran ahead by minutes in seconds (an MKV over HTTP, an
+IPTV provider's series, 2026-12-03). The shortest step between two blocks'
+timestamps is a frame, with B frames or without: that is the step now.
+---
+ modules/demux/mkv/matroska_segment.cpp |  1 +
+ modules/demux/mkv/mkv.cpp              | 28 +++++++++++++++++++++++++-
+ modules/demux/mkv/mkv.hpp              |  5 +++++
+ 3 files changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/modules/demux/mkv/matroska_segment.cpp b/modules/demux/mkv/matroska_segment.cpp
+index 9951c0b..bda8721 100644
+--- a/modules/demux/mkv/matroska_segment.cpp
++++ b/modules/demux/mkv/matroska_segment.cpp
+@@ -791,6 +791,7 @@ bool matroska_segment_c::Seek( demux_t &demuxer, vlc_tick_t i_absolute_mk_date,
+         if( track.i_last_dts != VLC_TICK_INVALID )
+             track.b_discontinuity = true;
+         track.i_last_dts        = VLC_TICK_INVALID;
++        track.i_last_block_pts  = VLC_TICK_INVALID;
+ 
+         bool selected;
+         if (track.p_es == NULL)
+diff --git a/modules/demux/mkv/mkv.cpp b/modules/demux/mkv/mkv.cpp
+index a6a5abd..7b663b8 100644
+--- a/modules/demux/mkv/mkv.cpp
++++ b/modules/demux/mkv/mkv.cpp
+@@ -788,13 +788,37 @@ static void BlockDecode( demux_t *p_demux, KaxBlock *block, KaxSimpleBlock *simp
+             else
+             {
+                 p_block->i_pts = i_pts;
++                /* Without a DefaultDuration, last_dts + 0 gave every P frame the
++                 * DTS of the GOP's first frame: the track's DTS, and the PCR with
++                 * it, stood for a whole GOP and then leapt by its length. Every
++                 * leap was a clock gap to the input clock (more than CR_MAX_GAP
++                 * ahead of the system clock while the demuxer read ahead), a new
++                 * clock context, and late pictures dropped: playback ran ahead
++                 * of itself, minutes in seconds. The step is guessed from the
++                 * timestamps instead: the shortest one between two blocks is a
++                 * frame, B frames or not. */
++                vlc_tick_t i_step = track.i_default_duration;
++                if( i_step == 0 && i_pts != VLC_TICK_INVALID )
++                {
++                    if( track.i_last_block_pts != VLC_TICK_INVALID )
++                    {
++                        vlc_tick_t i_diff = i_pts - track.i_last_block_pts;
++                        if( i_diff < 0 )
++                            i_diff = -i_diff;
++                        if( i_diff >= VLC_TICK_FROM_MS(4) && i_diff <= VLC_TICK_FROM_SEC(1) &&
++                            ( track.i_guessed_duration == 0 || i_diff < track.i_guessed_duration ) )
++                            track.i_guessed_duration = i_diff;
++                    }
++                    track.i_last_block_pts = i_pts;
++                    i_step = track.i_guessed_duration;
++                }
+                 // condition when the DTS is correct (keyframe or B frame == NOT P frame)
+                 if ( b_key_picture || b_discardable_picture )
+                         p_block->i_dts = p_block->i_pts;
+                 else if ( track.i_last_dts == VLC_TICK_INVALID )
+                     p_block->i_dts = i_pts;
+                 else
+-                    p_block->i_dts = std::min( i_pts, track.i_last_dts + track.i_default_duration );
++                    p_block->i_dts = std::min( i_pts, track.i_last_dts + i_step );
+             }
+         }
+ 
+@@ -937,6 +961,8 @@ mkv_track_t::mkv_track_t(enum es_format_category_e es_cat) :
+   ,i_default_duration(0)
+   ,f_timecodescale(1.0)
+   ,i_last_dts(VLC_TICK_INVALID)
++  ,i_guessed_duration(0)
++  ,i_last_block_pts(VLC_TICK_INVALID)
+   ,i_skip_until_fpos(std::numeric_limits<uint64_t>::max())
+   ,f_fps(0)
+   ,p_es(NULL)
+diff --git a/modules/demux/mkv/mkv.hpp b/modules/demux/mkv/mkv.hpp
+index 06a3eb8..7c7de47 100644
+--- a/modules/demux/mkv/mkv.hpp
++++ b/modules/demux/mkv/mkv.hpp
+@@ -212,6 +212,11 @@ class mkv_track_t
+         vlc_tick_t   i_default_duration;
+         float        f_timecodescale;
+         vlc_tick_t   i_last_dts;
++        /* A video track with no DefaultDuration: its frame duration as the
++         * timestamps show it (the shortest step between two blocks), and the
++         * last block's timestamp to measure the next step from. */
++        vlc_tick_t   i_guessed_duration;
++        vlc_tick_t   i_last_block_pts;
+         uint64_t     i_skip_until_fpos; /*< any block before this fpos should be ignored */
+ 
+         /* video */
+-- 
+2.54.0 (Apple Git-157)
+

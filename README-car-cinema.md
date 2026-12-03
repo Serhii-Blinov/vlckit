@@ -12,6 +12,11 @@ GNU Lesser General Public License 2.1 asks of a modified library.
 - `compileAndBuildVLCKit.sh`: the iOS simulator part built for arm64 only (no Intel simulator), and the
   Python 3 used for the build taken from `VLCKIT_PYTHON3_DIR` when set.
 
+**Branch `car-cinema`, after 1.0.9** — for Car Cinema's next release (tagged `car-cinema-<version>` when it
+ships): two more libVLC patches, `libvlc/patches/90013` (MKV: a video track's frame duration guessed when it
+has no DefaultDuration) and `90014` (input clock: a paced input running ahead is no clock gap below a
+minute) — an MKV without DefaultDuration no longer runs ahead by minutes.
+
 Build (Release, arm64 device + arm64 simulator), with Xcode, a Python 3.10 or newer for meson and GNU make
 4.4 or newer on `PATH`:
 
