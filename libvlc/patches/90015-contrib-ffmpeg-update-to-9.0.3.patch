@@ -1,0 +1,49 @@
+From dec962e85dee3ba72060a5629415946b62ef8aea Mon Sep 17 00:00:00 2001
+From: Sergey Blinov <s.blinov@outlook.com>
+Date: Thu, 3 Dec 2026 14:23:36 +0100
+Subject: [PATCH 15/16] contrib: ffmpeg: update to 9.0.3
+
+9.0.1 to 9.0.3 carry security fixes to demuxers and decoders that untrusted
+media reaches. The DXVA HEVC RExt patch no longer applies to 9.0.3; its
+changes only build for Windows' hardware decoders, so it is applied there only.
+---
+ contrib/src/ffmpeg/SHA512SUMS | 2 +-
+ contrib/src/ffmpeg/rules.mak  | 7 ++++---
+ 2 files changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/contrib/src/ffmpeg/SHA512SUMS b/contrib/src/ffmpeg/SHA512SUMS
+index b402d61..f341b62 100644
+--- a/contrib/src/ffmpeg/SHA512SUMS
++++ b/contrib/src/ffmpeg/SHA512SUMS
+@@ -1 +1 @@
+-2e2fea606b290c306bdef13b4c8efb7a4b138ffa16f94f608f85877f5e7ca93980bda8219eeeed8343c463d302c7a2c46b14902ccbbe1e53483f9411b31b9c69  ffmpeg-9.0.tar.xz
++028458a64e990bf9a042a69688eee1ee17d14878398f813e0d99700a2cb38fc420640967f78e037f3ac3f67e02452b638940ac0705828d7ae038d191a420a4b7  ffmpeg-9.0.3.tar.xz
+diff --git a/contrib/src/ffmpeg/rules.mak b/contrib/src/ffmpeg/rules.mak
+index b76c36c..3ba64cb 100644
+--- a/contrib/src/ffmpeg/rules.mak
++++ b/contrib/src/ffmpeg/rules.mak
+@@ -2,9 +2,8 @@
+ 
+ # FFMPEG_HASH=ec47a3b95f88fc3f820b900038ac439e4eb3fede
+ FFMPEG_MAJVERSION := 9.0
+-FFMPEG_REVISION := 0
+-# FFMPEG_VERSION := $(FFMPEG_MAJVERSION).$(FFMPEG_REVISION)
+-FFMPEG_VERSION := $(FFMPEG_MAJVERSION)
++FFMPEG_REVISION := 3
++FFMPEG_VERSION := $(FFMPEG_MAJVERSION).$(FFMPEG_REVISION)
+ # FFMPEG_BRANCH=release/$(FFMPEG_MAJVERSION)
+ FFMPEG_URL := https://ffmpeg.org/releases/ffmpeg-$(FFMPEG_VERSION).tar.xz
+ # FFMPEG_GITURL := https://code.ffmpeg.org/FFmpeg/FFmpeg.git
+@@ -246,7 +245,9 @@ ffmpeg: ffmpeg-$(FFMPEG_VERSION).tar.xz .sum-ffmpeg
+ 	$(UNPACK)
+ 	$(APPLY) $(SRC)/ffmpeg/dxva_vc1_crash.patch
+ 	$(APPLY) $(SRC)/ffmpeg/h264_early_SAR.patch
++ifdef HAVE_WIN32
+ 	$(APPLY) $(SRC)/ffmpeg/0001-avcodec-dxva2-add-support-for-HEVC-RExt-DXVA-profile.patch
++endif
+ 	$(APPLY) $(SRC)/ffmpeg/0001-avcodec-av1-add-support-for-AV1-High-and-Professional.patch
+ 	$(APPLY) $(SRC)/ffmpeg/0001-avcodec-mpeg12dec-don-t-call-hw-end_frame-when-start.patch
+ 	$(APPLY) $(SRC)/ffmpeg/0002-avcodec-mpeg12dec-don-t-end-a-slice-without-first_sl.patch
+-- 
+2.54.0 (Apple Git-157)
+
