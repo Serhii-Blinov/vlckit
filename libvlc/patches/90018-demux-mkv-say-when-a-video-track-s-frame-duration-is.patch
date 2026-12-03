@@ -1,0 +1,32 @@
+From 19242b01b39f626632cad5d95b1a33679d54be00 Mon Sep 17 00:00:00 2001
+From: Sergey Blinov <s.blinov@outlook.com>
+Date: Thu, 3 Dec 2026 15:40:23 +0100
+Subject: [PATCH] demux: mkv: say when a video track's frame duration is
+ guessed
+
+Once a track: a player can tell its users' files that have no DefaultDuration
+apart, the kind that ran ahead before the frame duration was guessed.
+---
+ modules/demux/mkv/mkv.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/modules/demux/mkv/mkv.cpp b/modules/demux/mkv/mkv.cpp
+index 7b663b8..845ab96 100644
+--- a/modules/demux/mkv/mkv.cpp
++++ b/modules/demux/mkv/mkv.cpp
+@@ -807,7 +807,12 @@ static void BlockDecode( demux_t *p_demux, KaxBlock *block, KaxSimpleBlock *simp
+                             i_diff = -i_diff;
+                         if( i_diff >= VLC_TICK_FROM_MS(4) && i_diff <= VLC_TICK_FROM_SEC(1) &&
+                             ( track.i_guessed_duration == 0 || i_diff < track.i_guessed_duration ) )
++                        {
++                            if( track.i_guessed_duration == 0 )
++                                msg_Warn( p_demux, "video track has no DefaultDuration: "
++                                          "a frame's duration guessed from the timestamps" );
+                             track.i_guessed_duration = i_diff;
++                        }
+                     }
+                     track.i_last_block_pts = i_pts;
+                     i_step = track.i_guessed_duration;
+-- 
+2.54.0 (Apple Git-157)
+
